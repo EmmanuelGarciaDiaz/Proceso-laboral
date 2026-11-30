@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trayectorias del proceso judicial</title>
+    <!-- GUÍA: bloques 1 colores, 2 estilos, 3 encabezado, 4 panel,
+         5 pie, 6 etapas y textos, 7 flechas, 8 trayectorias,
+         9 áreas, 10 funciones. Editar y guardar como HTML UTF-8. -->
+    <style>
+    /* ===== BLOQUE 1. COLORES PRINCIPALES ===== */
+    :root {
+        --azul: #1384b1;
+        --relleno-etapa: #159fc9;
+        --borde-etapa: #07577a;
+        --seleccion: #f4ad35;
+        --verde: #219653;
+        --flecha: #167da5;
+        --flecha-area: #6b8796;
+        --fondo: #e1e6e8;
+    }
+    /* ===== BLOQUE 2. ESTILOS Y TAMAÑOS ===== */
+    * {
+        box-sizing:border-box
+    }
+
+    body {
+        margin:0;
+        font-family:Arial,sans-serif;
+        background:var(--fondo);
+        color:#123e55
+    }
+
+    header {
+        background:white;
+        padding:18px 3%;
+        border-bottom:5px solid var(--azul)
+    }
+
+    header small {
+        color:var(--azul);
+        font-weight:bold
+    }
+
+    h1 {
+        font-size:clamp(20px,2.4vw,34px);
+        margin:8px 0
+    }
+
+    main {
+        max-width:1500px;
+        margin:auto;
+        padding:16px 3%
+    }
+
+    button {
+        cursor:pointer;
+        font:inherit;
+        border:1px solid var(--azul);
+        border-radius:5px;
+        padding:9px 13px;
+        background:white;
+        color:#125775
+    }
+
+    button.active {
+        background:var(--azul);
+        color:white
+    }
+
+    .controls {
+        display:flex;
+        gap:8px;
+        flex-wrap:wrap;
+        margin-bottom:12px
+    }
+
+    svg {
+        width:100%;
+        height:auto;
+        display:block
+    }
+
+    .node {
+        cursor:pointer;
+        outline:none
+    }
+
+    .node rect {
+        fill:var(--relleno-etapa);
+        stroke:var(--borde-etapa);
+        stroke-width:2
+    }
+
+    .node text {
+        fill:white;
+        font-size:14px;
+        font-weight:bold;
+        pointer-events:none
+    }
+
+    .node.dim,.edge.dim {
+        opacity:.18
+    }
+
+    .node.selected rect,.node:focus rect {
+        stroke:var(--seleccion);
+        stroke-width:5
+    }
+
+    .edge {
+        fill:none;
+        stroke:var(--flecha);
+        stroke-width:3;
+        marker-end:url(#arrow)
+    }
+
+    .edge.yes {
+        stroke:var(--verde);
+        marker-end:url(#arrow-green)
+    }
+
+    .edge-label {
+        font-size:13px;
+        font-weight:bold;
+        fill:#125775
+    }
+
+    .area {
+        font-size:13px;
+        fill:#496b7b;
+        font-weight:bold
+    }
+
+    .area-detalle {
+        font-weight:normal
+    }
+
+    .area-line {
+        fill:none;
+        stroke:var(--flecha-area);
+        stroke-width:1.5;
+        marker-end:url(#arrow-area)
+    }
+
+    .panel {
+        background:white;
+        border-left:6px solid var(--azul);
+        padding:15px 20px;
+        min-height:110px
+    }
+
+    h2 {
+        margin:0 0 8px;
+        font-size:20px
+    }
+
+    p {
+        margin:5px 0;
+        line-height:1.45
+    }
+
+    footer {
+        padding:12px 3%;
+        font-size:12px;
+        color:#456779
+    }
+
+    </style>
+</head>
+<body>
+    <!-- ===== BLOQUE 3. ENCABEZADO ===== -->
+    <header>
+        <small>CIENCIA DE DATOS EN ACCIÓN · PODER JUDICIAL DE TUCUMÁN</small>
+        <h1>Comprender el proceso para comprender los datos</h1>
+        <p>Juicio ordinario (art. 54 y s.s. C.P.L.) con protocolo de oralidad (Ac. 633/25)</p>
+    </header>
+    <main>
+        <div class="controls" id="controls"></div>
+        <svg id="diagram" viewBox="0 0 1300 540" role="group" aria-label="Trayectorias del juicio ordinario">
+            <defs>
+                <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                    <path d="M0 0 L7 3 L0 6Z" fill="var(--flecha)"/>
+                </marker>
+                <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+                    <path d="M0 0 L7 3 L0 6Z" fill="var(--verde)"/>
+                </marker>
+                <marker id="arrow-area" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+                    <path d="M0 0 L9 4 L0 8Z" fill="var(--flecha-area)"/>
+                </marker>
+            </defs>
+        </svg>
+        <!-- ===== BLOQUE 4. PANEL DE INFORMACIÓN ===== -->
+        <section class="panel" aria-live="polite">
+            <h2 id="detailTitle">Seleccioná una etapa</h2>
+            <p id="detail">Hacé clic en cualquier etapa para conocer los registros asociados. Elegí una trayectoria para resaltarla.</p>
+        </section>
+    </main>
+    <!-- ===== BLOQUE 5. PIE DE PÁGINA ===== -->
+    <footer>Dirección de Estadísticas — Oficina de Gestión Judicial</footer>
+<script>
+// ===== BLOQUE 6. ETAPAS DEL PROCESO =====
+// x: posición horizontal; y: vertical (aumenta hacia abajo).
+// ancho y alto: tamaño del recuadro. Cada elemento de titulo es una línea.
+// descripcion: texto del panel inferior. No cambiar id sin actualizar conexiones.
+const etapas = [
+    // ETAPA: Ingreso de causa y presentación de demanda
+    {
+        "id": "ingreso",
+        "x": 20,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Ingreso de causa",
+            "y presentación",
+            "de demanda"
+        ],
+        "descripcion": "Ingreso de escrito de demanda digital por el Portal del SAE y creación de expediente principal en SAE. Carga de estado trámite y del subestado fase declarativa.",
+        "redondeado": false
+    },
+
+    // ETAPA: Traslado de demanda
+    {
+        "id": "traslado",
+        "x": 210,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Traslado",
+            "de demanda"
+        ],
+        "descripcion": "Actuación de decreto firmada que provee demanda. Firma de actuación de cédula de notificación.",
+        "redondeado": false
+    },
+
+    // ETAPA: Contestación de demanda
+    {
+        "id": "contestacion",
+        "x": 400,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Contestación",
+            "de demanda"
+        ],
+        "descripcion": "Ingreso de actuación de escrito de contestación de demanda por el Portal del SAE.",
+        "redondeado": false
+    },
+
+    // ETAPA: Apertura a pruebas
+    {
+        "id": "apertura",
+        "x": 590,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Apertura",
+            "a pruebas"
+        ],
+        "descripcion": "Actuación firmada de decreto en SAE. Presentación de escritos de ofrecimientos de prueba por el portal del SAE.",
+        "redondeado": false
+    },
+
+    // ETAPA: Fijación de audiencia de conciliación
+    {
+        "id": "fijacion_audiencia",
+        "x": 780,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Fijación de",
+            "audiencia de",
+            "conciliación"
+        ],
+        "descripcion": "Actuación firmada de decreto en SAE y registración de audiencia en estado programada.",
+        "redondeado": false
+    },
+
+    // ETAPA: Audiencia de conciliación
+    {
+        "id": "conciliacion",
+        "x": 970,
+        "y": 55,
+        "ancho": 160,
+        "alto": 80,
+        "titulo": [
+            "Audiencia de",
+            "conciliación"
+        ],
+        "descripcion": "Actuación firmada de actas en SAE y/o videograbación en Orión. Carga de resultado y cambio de estado de audiencia a realizada.",
+        "redondeado": false
+    },
+
+    // ETAPA: Sentencia de homologación de convenio
+    {
+        "id": "homologacion",
+        "x": 1150,
+        "y": 225,
+        "ancho": 140,
+        "alto": 80,
+        "titulo": [
+            "Sentencia de",
+            "homologación",
+            "de convenio"
+        ],
+        "descripcion": "Actuación firmada de sentencia definitiva (padre) y homologación de convenio (hijo) en SAE. Carga de registro de protocolo.",
+        "redondeado": true
+    },
+
+    // ETAPA: Se provee y ordena producir prueba; se fija audiencia
+    {
+        "id": "produccion_prueba",
+        "x": 940,
+        "y": 225,
+        "ancho": 180,
+        "alto": 80,
+        "titulo": [
+            "Se provee y ordena",
+            "producir prueba;",
+            "Se fija audiencia de",
+            "recepción de pruebas"
+        ],
+        "descripcion": "Formación de expedientes del tipo cuaderno de prueba. Creación del trámite ABIERTO A PRUEBA.",
+        "redondeado": false
+    },
+
+    // ETAPA: Audiencia de recepción de pruebas
+    {
+        "id": "recepcion_pruebas",
+        "x": 700,
+        "y": 225,
+        "ancho": 180,
+        "alto": 80,
+        "titulo": [
+            "Audiencia de",
+            "recepción de pruebas"
+        ],
+        "descripcion": "Actuación firmada de actas en SAE y/o videograbación en Orión; carga de resultado y cambio de estado de audiencia a realizada.",
+        "redondeado": false
+    },
+
+    // ETAPA: Alegatos
+    {
+        "id": "alegatos",
+        "x": 670,
+        "y": 395,
+        "ancho": 180,
+        "alto": 80,
+        "titulo": [
+            "Alegatos"
+        ],
+        "descripcion": "Ingreso de actuación de escrito de alegato por el Portal del SAE.",
+        "redondeado": false
+    },
+
+    // ETAPA: Autos para sentencia
+    {
+        "id": "autos_sentencia",
+        "x": 430,
+        "y": 395,
+        "ancho": 180,
+        "alto": 80,
+        "titulo": [
+            "Autos para sentencia"
+        ],
+        "descripcion": "Actuación firmada de decreto que ordena se dicte la sentencia de fondo. Creación de registro de sentencias pendientes.",
+        "redondeado": false
+    },
+
+    // ETAPA: Sentencia de fondo
+    {
+        "id": "sentencia_fondo",
+        "x": 190,
+        "y": 395,
+        "ancho": 180,
+        "alto": 80,
+        "titulo": [
+            "Sentencia de fondo"
+        ],
+        "descripcion": "Actuación firmada de sentencia definitiva (padre) y fondo (hijo) en SAE. Cierre de registro de sentencias pendientes y carga de registro de protocolo. Carga del Área de Ejecución (diligencia en SAE) y cambio del subestado de la causa a fase de ejecución.",
+        "redondeado": true
+    }
+
+];
+
+// ===== BLOQUE 7. CONEXIONES Y FLECHAS =====
+// M x y: inicio; H x: horizontal; V y: vertical.
+// Si movés una etapa, revisá las coordenadas de sus flechas.
+// etiquetaX/Y ubican el texto. conciliacion activa el color verde.
+const conexiones = [
+    // ingreso → traslado
+    {
+        "desde": "ingreso",
+        "hasta": "traslado",
+        "trazado": "M180 95 H210",
+        "conciliacion": false
+    },
+    // traslado → contestacion
+    {
+        "desde": "traslado",
+        "hasta": "contestacion",
+        "trazado": "M370 95 H400",
+        "conciliacion": false
+    },
+    // contestacion → apertura
+    {
+        "desde": "contestacion",
+        "hasta": "apertura",
+        "trazado": "M560 95 H590",
+        "conciliacion": false
+    },
+    // apertura → fijacion_audiencia
+    {
+        "desde": "apertura",
+        "hasta": "fijacion_audiencia",
+        "trazado": "M750 95 H780",
+        "conciliacion": false
+    },
+    // fijacion_audiencia → conciliacion
+    {
+        "desde": "fijacion_audiencia",
+        "hasta": "conciliacion",
+        "trazado": "M940 95 H970",
+        "conciliacion": false
+    },
+    // conciliacion → homologacion
+    {
+        "desde": "conciliacion",
+        "hasta": "homologacion",
+        "trazado": "M1130 95 H1220 V225",
+        "conciliacion": true,
+        "etiqueta": "Concilian",
+        "etiquetaX": 1140,
+        "etiquetaY": 86
+    },
+    // conciliacion → produccion_prueba
+    {
+        "desde": "conciliacion",
+        "hasta": "produccion_prueba",
+        "trazado": "M1030 135 V225",
+        "conciliacion": false,
+        "etiqueta": "No concilian",
+        "etiquetaX": 1038,
+        "etiquetaY": 185
+    },
+    // produccion_prueba → recepcion_pruebas
+    {
+        "desde": "produccion_prueba",
+        "hasta": "recepcion_pruebas",
+        "trazado": "M940 265 H880",
+        "conciliacion": false
+    },
+    // recepcion_pruebas → homologacion
+    {
+        "desde": "recepcion_pruebas",
+        "hasta": "homologacion",
+        "trazado": "M840 305 V325 H1220 V305",
+        "conciliacion": true,
+        "etiqueta": "Concilian",
+        "etiquetaX": 1040,
+        "etiquetaY": 320
+    },
+    // recepcion_pruebas → alegatos
+    {
+        "desde": "recepcion_pruebas",
+        "hasta": "alegatos",
+        "trazado": "M760 305 V395",
+        "conciliacion": false,
+        "etiqueta": "No concilian",
+        "etiquetaX": 768,
+        "etiquetaY": 384
+    },
+    // alegatos → autos_sentencia
+    {
+        "desde": "alegatos",
+        "hasta": "autos_sentencia",
+        "trazado": "M670 435 H610",
+        "conciliacion": false
+    },
+    // autos_sentencia → sentencia_fondo
+    {
+        "desde": "autos_sentencia",
+        "hasta": "sentencia_fondo",
+        "trazado": "M430 435 H370",
+        "conciliacion": false
+    }
+];
+
+// ===== BLOQUE 8. BOTONES Y TRAYECTORIAS =====
+// null muestra todo; las listas contienen los identificadores en orden.
+const trayectorias = [
+    {
+        "nombre": "Todas las trayectorias",
+        "etapas": null
+    },
+    {
+        "nombre": "Conciliación inicial",
+        "etapas": [
+            "ingreso",
+            "traslado",
+            "contestacion",
+            "apertura",
+            "fijacion_audiencia",
+            "conciliacion",
+            "homologacion"
+        ]
+    },
+    {
+        "nombre": "Conciliación en recepción de pruebas",
+        "etapas": [
+            "ingreso",
+            "traslado",
+            "contestacion",
+            "apertura",
+            "fijacion_audiencia",
+            "conciliacion",
+            "produccion_prueba",
+            "recepcion_pruebas",
+            "homologacion"
+        ]
+    },
+    {
+        "nombre": "Sentencia de fondo",
+        "etapas": [
+            "ingreso",
+            "traslado",
+            "contestacion",
+            "apertura",
+            "fijacion_audiencia",
+            "conciliacion",
+            "produccion_prueba",
+            "recepcion_pruebas",
+            "alegatos",
+            "autos_sentencia",
+            "sentencia_fondo"
+        ]
+    }
+];
+
+// ===== BLOQUE 9. ÁREAS Y SUS FLECHAS =====
+// desde → hasta: inicio y punta de la flecha (en x); y: altura de la línea.
+// etiquetaY: altura del rótulo (se centra entre desde y hasta).
+// detalle: texto opcional en letra normal a continuación del rótulo.
+// etapas: si la trayectoria elegida no pasa por ninguna, el área se difumina.
+const areas = [
+    {
+        "texto": "ÁREA POSTULATORIA",
+        "etapas": ["ingreso", "traslado", "contestacion", "apertura", "fijacion_audiencia", "conciliacion"],
+        "detalle": "(carga de diligencia en SAE)",
+        "desde": 20,
+        "hasta": 1130,
+        "y": 36,
+        "etiquetaY": 24
+    },
+    {
+        "texto": "ÁREA PROBATORIA",
+        "etapas": ["produccion_prueba", "recepcion_pruebas"],
+        "detalle": "(carga de diligencia en SAE)",
+        "desde": 1130,
+        "hasta": 700,
+        "y": 345,
+        "etiquetaY": 363
+    },
+    {
+        "texto": "ÁREA CONCLUSIVA",
+        "etapas": ["alegatos", "autos_sentencia", "sentencia_fondo"],
+        "detalle": "(carga de diligencia en SAE)",
+        "desde": 850,
+        "hasta": 190,
+        "y": 500,
+        "etiquetaY": 518
+    }
+];
+
+// ===== BLOQUE 10. FUNCIONES DE INTERACTIVIDAD =====
+// No es necesario editar este bloque para cambiar textos o posiciones.
+const svg = document.getElementById('diagram');
+const ns = 'http://www.w3.org/2000/svg';
+
+function crearElemento(tipo, atributos, padre = svg) {
+    const elemento = document.createElementNS(ns, tipo);
+    Object.entries(atributos).forEach(([clave, valor]) => {
+        elemento.setAttribute(clave, valor);
+    });
+    padre.append(elemento);
+    return elemento;
+}
+
+function crearTexto(x, y, texto, clase, padre = svg) {
+    const elemento = crearElemento('text', {x, y, class: clase}, padre);
+    elemento.textContent = texto;
+    return elemento;
+}
+
+function mostrarDetalle(titulo, descripcion) {
+    document.getElementById('detailTitle').textContent = titulo;
+    document.getElementById('detail').textContent = descripcion;
+}
+
+function dibujarAreas() {
+    areas.forEach(a => {
+        const grupo = crearElemento('g', {class: 'area-grupo'});
+        grupo.dataset.etapas = (a.etapas || []).join(' ');
+        crearElemento('path', {
+            d: `M${a.desde} ${a.y} H${a.hasta}`,
+            class: 'area-line'
+        }, grupo);
+        const texto = crearElemento('text', {
+            x: (a.desde + a.hasta) / 2,
+            y: a.etiquetaY,
+            class: 'area',
+            'text-anchor': 'middle'
+        }, grupo);
+        crearElemento('tspan', {}, texto).textContent = a.texto;
+        if (a.detalle) {
+            crearElemento('tspan', {class: 'area-detalle'}, texto).textContent = ' ' + a.detalle;
+        }
+    });
+}
+
+function dibujarConexiones() {
+    conexiones.forEach(c => {
+        crearElemento('path', {
+            d: c.trazado,
+            class: 'edge' + (c.conciliacion ? ' yes' : ''),
+            'data-a': c.desde,
+            'data-b': c.hasta
+        });
+        if (c.etiqueta) {
+            const texto = crearTexto(c.etiquetaX, c.etiquetaY, c.etiqueta, 'edge-label');
+            texto.dataset.a = c.desde;
+            texto.dataset.b = c.hasta;
+            if (c.conciliacion) texto.style.fill = '#187a43';
+        }
+    });
+}
+
+function dibujarEtapas() {
+    etapas.forEach(e => {
+        const grupo = crearElemento('g', {
+            class: 'node',
+            tabindex: 0,
+            role: 'button',
+            'aria-label': e.titulo.join(' '),
+            'data-id': e.id
+        });
+        crearElemento('rect', {
+            x: e.x,
+            y: e.y,
+            width: e.ancho,
+            height: e.alto,
+            rx: e.redondeado ? 35 : 5
+        }, grupo);
+        e.titulo.forEach((linea, i) => {
+            const texto = crearTexto(
+                e.x + e.ancho / 2,
+                e.y + e.alto / 2 + (i - (e.titulo.length - 1) / 2) * 18 + 5,
+                linea, '', grupo
+            );
+            texto.setAttribute('text-anchor', 'middle');
+        });
+        function seleccionar() {
+            document.querySelectorAll('.node').forEach(n => {
+                n.classList.toggle('selected', n === grupo);
+            });
+            mostrarDetalle(e.titulo.join(' '), e.descripcion);
+        }
+        grupo.onclick = seleccionar;
+        grupo.onkeydown = evento => {
+            if (evento.key === 'Enter' || evento.key === ' ') {
+                evento.preventDefault();
+                seleccionar();
+            }
+        };
+    });
+}
+
+function crearBotones() {
+    trayectorias.forEach((trayectoria, indice) => {
+        const boton = document.createElement('button');
+        boton.textContent = trayectoria.nombre;
+        boton.className = indice === 0 ? 'active' : '';
+        document.getElementById('controls').append(boton);
+        boton.onclick = () => {
+            const ruta = trayectoria.etapas;
+            document.querySelectorAll('#controls button').forEach(b => {
+                b.classList.toggle('active', b === boton);
+            });
+            document.querySelectorAll('.node').forEach(n => {
+                n.classList.toggle('dim', !!ruta && !ruta.includes(n.dataset.id));
+                n.classList.remove('selected');
+            });
+            document.querySelectorAll('[data-a]').forEach(n => {
+                const indice = ruta ? ruta.indexOf(n.dataset.a) : -1;
+                const atenuar = !!ruta && (indice < 0 || ruta[indice + 1] !== n.dataset.b);
+                n.style.opacity = atenuar ? '.18' : '1';
+            });
+            document.querySelectorAll('.area-grupo').forEach(g => {
+                const etapasArea = g.dataset.etapas.split(' ').filter(Boolean);
+                const atenuar = !!ruta && !etapasArea.some(id => ruta.includes(id));
+                g.style.opacity = atenuar ? '.18' : '1';
+            });
+            const descripcion = ruta
+                ? ruta.map(id => etapas.find(e => e.id === id).titulo.join(' ')).join(' → ')
+                : 'Seleccioná una etapa para conocer sus registros asociados.';
+            mostrarDetalle(trayectoria.nombre, descripcion);
+        };
+    });
+}
+
+// ===== INICIO DEL DIAGRAMA =====
+dibujarAreas();
+dibujarConexiones();
+dibujarEtapas();
+crearBotones();
+</script>
+</body>
+</html>
