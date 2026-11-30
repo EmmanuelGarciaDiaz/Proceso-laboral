@@ -58,7 +58,8 @@
         font:inherit;
         border:1px solid var(--azul);
         border-radius:5px;
-        padding:9px 13px;
+        font-size:13px;
+        padding:5px 10px;
         background:white;
         color:#125775
     }
@@ -146,18 +147,26 @@
     .panel {
         background:white;
         border-left:6px solid var(--azul);
-        padding:15px 20px;
-        min-height:110px
-    }
-
-    h2 {
-        margin:0 0 8px;
-        font-size:20px
-    }
-
-    p {
-        margin:5px 0;
+        padding:12px 18px;
+        min-height:70px;
+        font-size:14px;
         line-height:1.45
+    }
+
+    /* Título y descripción en el mismo renglón */
+    .panel h2 {
+        display:inline;
+        margin:0 4px 0 0;
+        font-size:15px
+    }
+
+    .panel h2::after {
+        content:":"
+    }
+
+    .panel p {
+        display:inline;
+        margin:0
     }
 
     footer {
@@ -487,13 +496,16 @@ const conexiones = [
 
 // ===== BLOQUE 8. BOTONES Y TRAYECTORIAS =====
 // null muestra todo; las listas contienen los identificadores en orden.
+// descripcion: texto que aparece en el panel al elegir el botón.
 const trayectorias = [
     {
         "nombre": "Todas las trayectorias",
+        "descripcion": "Seleccioná una etapa para conocer sus registros asociados.",
         "etapas": null
     },
     {
         "nombre": "Conciliación inicial",
+        "descripcion": "las partes arriban a un acuerdo en la audiencia de conciliación, el cual es homologado judicialmente.",
         "etapas": [
             "ingreso",
             "traslado",
@@ -506,6 +518,7 @@ const trayectorias = [
     },
     {
         "nombre": "Conciliación en recepción de pruebas",
+        "descripcion": "las partes arriban a un acuerdo en la audiencia de recepción de pruebas, el cual es homologado judicialmente.",
         "etapas": [
             "ingreso",
             "traslado",
@@ -520,6 +533,7 @@ const trayectorias = [
     },
     {
         "nombre": "Sentencia de fondo",
+        "descripcion": "las partes no acordaron durante el juicio, y el proceso transita todas sus etapas hasta la sentencia de fondo.",
         "etapas": [
             "ingreso",
             "traslado",
@@ -699,10 +713,7 @@ function crearBotones() {
                 const atenuar = !!ruta && !etapasArea.some(id => ruta.includes(id));
                 g.style.opacity = atenuar ? '.18' : '1';
             });
-            const descripcion = ruta
-                ? ruta.map(id => etapas.find(e => e.id === id).titulo.join(' ')).join(' → ')
-                : 'Seleccioná una etapa para conocer sus registros asociados.';
-            mostrarDetalle(trayectoria.nombre, descripcion);
+            mostrarDetalle(trayectoria.nombre, trayectoria.descripcion);
         };
     });
 }
